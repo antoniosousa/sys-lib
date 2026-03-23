@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+
+{% block titulo %}
+Novo Empréstimo
+{% endblock %}
+
+{% block conteudo %}
+
+<h2>Novo Empréstimo</h2>
+
+<form method="post">
+
+{% csrf_token %}
+
+{{ form.as_p }}
+
+<button type="submit" class="btn btn-primary">
+Registrar Empréstimo
+</button>
+
+<a href="{% url 'livros:admin' %}" class="btn btn-secondary">
+Cancelar
+</a>
+
+</form>
+
+{% endblock %}

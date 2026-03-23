@@ -1,0 +1,306 @@
+MINI SISTEMA DE BIBLIOTECA - DJANGO DOCUMENTAÇÃO COMPLETA
+
+==================================================
+
+1.  CRIAÇÃO DO PROJETO
+
+django-admin startproject biblioteca cd biblioteca python manage.py
+startapp livros
+
+Adicionar em settings.py:
+
+INSTALLED_APPS = [ ‘livros’,]
+
+==================================================
+
+2.  ESTRUTURA
+
+biblioteca/ ├── biblioteca/ │ └── urls.py ├── livros/ │ ├──
+templates/livros/ │ ├── models.py │ ├── views.py │ ├── urls.py │ └──
+forms.py ├── categorias/ │ ├── templates/categorias/ │ ├── models.py │
+├── views.py │ ├── urls.py │ └── forms.py └── manage.py
+
+==================================================
+
+3.  MODEL LIVRO
+
+livros/models.py
+
+from django.db import models from django.contrib.auth.models import User
+from categorias.models import Categoria
+
+class Livro(models.Model):
+
+    titulo = models.CharField(max_length=200)
+    autor = models.CharField(max_length=150)
+    descricao = models.TextField()
+    data_publicacao = models.DateField()
+
+    categoria = models.ForeignKey(
+        Categoria,
+        on_delete=models.PROTECT,
+        related_name='livros'
+    )
+
+    usuario = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name='livros'
+    )
+
+==================================================
+
+4.  MODEL CATEGORIA
+
+categorias/models.py
+
+from django.db import models
+
+class Categoria(models.Model):
+
+    nome = models.CharField(max_length=100, unique=True)
+    descricao = models.TextField(blank=True)
+
+==================================================
+
+5.  VIEWS LIVROS
+
+livros/views.py
+
+from django.shortcuts import render, redirect, get_object_or_404 from
+django.contrib.auth.decorators import login_required from django.http
+import HttpResponseForbidden
+
+from .models import Livro from .forms import LivroForm
+
+def lista_livros(request):
+
+    livros = Livro.objects.all()
+
+    return render(request, 'livros/lista.html', {
+        'livros': livros
+    })
+
+def detalhes_livro(request, livro_id):
+
+    livro = get_object_or_404(Livro, id=livro_id)
+
+    return render(request, 'livros/detalhes.html', {
+        'livro': livro
+    })
+
+@login_required def criar_livro(request):
+
+    if request.method == 'POST':
+
+        form = LivroForm(request.POST)
+
+        if form.is_valid():
+
+            livro = form.save(commit=False)
+            livro.usuario = request.user
+            livro.save()
+
+            return redirect('livros:lista')
+
+    else:
+
+        form = LivroForm()
+
+    return render(request, 'livros/criar.html', {
+        'form': form
+    })
+
+@login_required def editar_livro(request, livro_id):
+
+    livro = get_object_or_404(Livro, id=livro_id)
+
+    if livro.usuario != request.user:
+        return HttpResponseForbidden()
+
+    if request.method == 'POST':
+
+        form = LivroForm(request.POST, instance=livro)
+
+        if form.is_valid():
+            form.save()
+            return redirect('livros:detalhes', livro_id=livro.id)
+
+    else:
+
+        form = LivroForm(instance=livro)
+
+    return render(request, 'livros/editar.html', {
+        'form': form,
+        'livro': livro
+    })
+
+@login_required def excluir_livro(request, livro_id):
+
+    livro = get_object_or_404(Livro, id=livro_id)
+
+    if livro.usuario != request.user:
+        return HttpResponseForbidden()
+
+    if request.method == 'POST':
+        livro.delete()
+        return redirect('livros:lista')
+
+    return render(request, 'livros/excluir.html', {
+        'livro': livro
+    })
+
+==================================================
+
+6.  FORM LIVRO
+
+livros/forms.py
+
+from django import forms from .models import Livro
+
+class LivroForm(forms.ModelForm):
+
+    class Meta:
+
+        model = Livro
+
+        fields = [
+            'titulo',
+            'autor',
+            'descricao',
+            'data_publicacao',
+            'categoria'
+        ]
+
+==================================================
+
+7.  CRUD CATEGORIAS
+
+categorias/views.py
+
+from django.shortcuts import render, redirect, get_object_or_404 from
+django.contrib.auth.decorators import login_required
+
+from .models import Categoria from .forms import CategoriaForm
+
+def lista_categorias(request):
+
+    categorias = Categoria.objects.all()
+
+    return render(request, 'categorias/lista.html', {
+        'categorias': categorias
+    })
+
+@login_required def criar_categoria(request):
+
+    if request.method == 'POST':
+
+        form = CategoriaForm(request.POST)
+
+        if form.is_valid():
+            form.save()
+            return redirect('categorias:lista')
+
+    else:
+
+        form = CategoriaForm()
+
+    return render(request, 'categorias/criar.html', {
+        'form': form
+    })
+
+@login_required def editar_categoria(request, categoria_id):
+
+    categoria = get_object_or_404(Categoria, id=categoria_id)
+
+    if request.method == 'POST':
+
+        form = CategoriaForm(request.POST, instance=categoria)
+
+        if form.is_valid():
+            form.save()
+            return redirect('categorias:lista')
+
+    else:
+
+        form = CategoriaForm(instance=categoria)
+
+    return render(request, 'categorias/editar.html', {
+        'form': form
+    })
+
+@login_required def excluir_categoria(request, categoria_id):
+
+    categoria = get_object_or_404(Categoria, id=categoria_id)
+
+    if request.method == 'POST':
+        categoria.delete()
+        return redirect('categorias:lista')
+
+    return render(request, 'categorias/excluir.html', {
+        'categoria': categoria
+    })
+
+==================================================
+
+8.  AUTENTICAÇÃO
+
+settings.py
+
+LOGIN_URL = ‘login’ LOGIN_REDIRECT_URL = ‘livros:lista’
+LOGOUT_REDIRECT_URL = ‘login’
+
+urls.py
+
+from django.contrib.auth import views as auth_views
+
+path(‘login/’, auth_views.LoginView.as_view(), name=‘login’)
+path(‘logout/’, auth_views.LogoutView.as_view(), name=‘logout’)
+
+==================================================
+
+9.  TEMPLATES
+
+Base
+
+livros/base.html
+
+Bootstrap 5 CDN Navbar Bloco conteudo
+
+Login
+
+templates/auth/login.html
+
+Livros
+
+lista.html detalhes.html criar.html editar.html excluir.html
+
+Categorias
+
+lista.html criar.html editar.html excluir.html
+
+==================================================
+
+10. SEGURANÇA
+
+-   login_required
+-   CSRF
+-   Verificação de dono
+-   Proteção de botões
+-   Logout via POST
+
+==================================================
+
+11. BENEFÍCIOS
+
+-   Arquitetura limpa
+-   MVT tradicional
+-   Function Based Views
+-   DRY
+-   Escalável
+-   Seguro
+-   Pronto para produção
+
+==================================================
+
+FIM DA DOCUMENTAÇÃO
